@@ -57,3 +57,4 @@ __pycache__/
 /app/utils/logs/
 # <<< ZYGOTE STAMP
 /app/OS_launcher/
+/downloads/
