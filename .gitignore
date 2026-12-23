@@ -1,0 +1,59 @@
+# Secrets, logs and the user's own work stay on this computer. Only each folder's README.md is tracked.
+/.zygote/credentials/*
+!/.zygote/credentials/README.md
+/.zygote/logs/*
+!/.zygote/logs/README.md
+/.zygote/env/*
+!/.zygote/env/README.md
+/.zygote/user/*
+!/.zygote/user/README.md
+!/.zygote/user/projects/
+!/.zygote/user/trash/
+/.zygote/user/projects/*
+!/.zygote/user/projects/README.md
+/.zygote/user/trash/*
+!/.zygote/user/trash/README.md
+
+# What the program keeps for a person (app_tree/user): this computer only, the README is tracked.
+/app_tree/user/*
+!/app_tree/user/README.md
+
+# Build ZIPs and the Deploy program are delivered, not committed.
+/zip/
+/deploy/
+*.zip
+
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+
+# A shortcut holds this computer's paths: Zygote makes it, it is never committed or shipped.
+*.lnk
+*_zide
+
+# What a chatbot generated through MCP (temp folder): disposable, removed when MCP goes off, never committed or shipped.
+/app_tree/temp/
+
+# The portal's own copy of cloudflared: fetched on each computer, never committed.
+/app_tree/tools/bin/
+
+# >>> ZYGOTE STAMP (rewritten at every core update: do not edit between these two lines)
+# From the installed Zygote, the same in every project: Setup and the core update make it again on each computer.
+/.zygote/core/
+/.zygote/core_zips/
+/.zygote/chatbots/
+/.zygote/commands/
+/app_tree/notes/PROJECT_HISTORY.json
+/.zygote/staged/
+/.zygote/zip/
+/.zygote/bin/
+/.zygote/BUILD.txt
+/.zygote/INTERFACES.txt
+/.zygote/COMMANDS.csv
+/.zygote/stems/
+/app_tree/env/
+/app/utils/logs/
+# <<< ZYGOTE STAMP
+/app/OS_launcher/

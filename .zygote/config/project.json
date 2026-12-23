@@ -1,0 +1,31 @@
+{
+  "theme": "dark",
+  "outer_color": "#6f6720",
+  "name": "mcp_portal",
+  "license": {
+    "developer": "Luis R. Lopez",
+    "developer_copyright": true,
+    "organization": "RedHorseVR",
+    "organization_copyright": true,
+    "year": "2026",
+    "type": "",
+    "file": "LICENSE"
+  },
+  "icon": "app_tree/assets/icons/zygote.ico",
+  "language": "PYTHON",
+  "run": {
+    "runtime": {
+      "runner": "pythonW",
+      "entry": "app/main.py",
+      "args": ""
+    },
+    "debug": {
+      "runner": "",
+      "entry": "app/main.py",
+      "args": ""
+    }
+  },
+  "description": "mcp_portal: Run starts the MCP Portal (mcp_portal.py). The source has 17 .py files, 1 .bat file.",
+  "description_auto": true,
+  "environment": []
+}

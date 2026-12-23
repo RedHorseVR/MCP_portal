@@ -1,0 +1,12 @@
+{
+  "kind": "project link",
+  "project": "mcp_portal",
+  "path": "<MCP_PORTAL_HOME>",
+  "entry": "app/main.py",
+  "right_click_menu": [
+    {
+      "label": "Open project",
+      "action": "open_project"
+    }
+  ]
+}

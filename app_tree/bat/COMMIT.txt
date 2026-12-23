@@ -1,0 +1,7 @@
+M_0.0.8: the newest Zygote window takes the project name; an older attachment is let go.
+M_0.0.7: one portal per chatbot (--chatbot), /zygote/introduce, comes forward without taking focus.
+M_0.0.6: a second portal takes the next free port and names its chatbot.
+M_0.0.5: Run writes MCP_PORTAL_HOME even though Zygote's Run already hands it to the program.
+M_0.0.4: the connection page opens at Run, the new server address goes on the clipboard, MCP_PORTAL_HOME is written.
+M_0.0.3: chatbot follows Main, e-mail ready, Switch port copies the new address, lit Copy button.
+M_0.0.2: the MCP Portal runs as its own project: chatbot list, small browser, port switch, portal location variable.

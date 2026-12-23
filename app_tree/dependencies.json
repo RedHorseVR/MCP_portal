@@ -1,0 +1,9 @@
+{
+  "dependencies": [
+    {"name": "Portal program", "path": "app", "type": "folder", "kind": "required", "why": "the portal, its parts and its data (mcp.json, mcp_tools.json)"},
+    {"name": "Icons", "path": "app_tree/assets/icons", "type": "folder", "kind": "required", "why": "MCP_Portal.ico"},
+    {"name": "Requirements", "path": "app_tree/requirements.txt", "type": "file", "kind": "required", "why": "PySide6, with its web engine"},
+    {"name": "Version", "path": ".zygote/VERSION.txt", "type": "file", "kind": "required", "why": "the window title"},
+    {"name": "Chatbot list", "path": ".zygote/core/app/data/chatbots.json", "type": "file", "kind": "required", "why": "the drop list (app/parts/zygote_link.py reads it)"}
+  ]
+}
