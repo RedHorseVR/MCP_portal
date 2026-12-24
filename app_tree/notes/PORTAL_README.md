@@ -1,6 +1,6 @@
 # MCP Portal
 
-The MCP bridge as its own program and project (mcp_portal). Zygote must be installed. It runs until it is closed.
+The MCP bridge as its own program and project (mcp_portal). Zygote must be installed. It runs until it is closed, and closing it ends its cloudflared (the copy in app_tree/tools/bin).
 
 - Start: press Run on this project, or `app_tree/bat/RUN_PORTAL.bat` (Windows; uses the Python named in ZYGOTE_PYTHONW). Linux and macOS launchers are not built.
 - At Run: the server and the cloudflared tunnel start, the connection page of the chosen chatbot opens, and the new server address goes on the clipboard once the tunnel is connected.

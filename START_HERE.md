@@ -3,6 +3,7 @@
 > **Project:** mcp_portal. **Version:** read `.zygote\VERSION.txt` (first line). This file is the running build log; started from the folder mcp_portal on 2026-12-23.
 
 ## State
+- M_0.0.13: cloudflared is the portal's own copy only, and a close waits until it has ended; a Cylon eye (app/parts/cylon.py) while the tunnel starts and while it waits. Not tried with a real cloudflared or on Windows.
 - M_0.0.12: the connection page address, bold and clickable, above the steps; a taken chatbot has engraved letters. Not tried on Windows.
 - M_0.0.11: the drop list no longer stalls: the other portals and stored sign-ins are asked on one background thread (authorized). Not timed on Windows.
 - M_0.0.10: --blank opens another portal with nothing picked; one portal per chatbot (a taken one is refused and coloured); a star marks a sign-in stored in Zygote, and it is borrowed into memory only. Tried with a test sign-in here, not with a real site or on Windows. Ship before Zygote 134.

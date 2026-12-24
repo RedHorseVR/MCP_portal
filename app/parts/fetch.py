@@ -40,7 +40,7 @@ def asset_for(assets, system=None, machine=None):
     chip = {'amd64': 'amd64', 'x86_64': 'amd64', 'arm64': 'arm64', 'aarch64': 'arm64', 'x86': '386', 'i386': '386', 'i686': '386', 'armv7l': 'arm', 'armv6l': 'arm'}.get(machine, machine)
     key = f'{system}-{chip}'
     if key not in assets:
-        raise RuntimeError(f'No cloudflared download is listed for {system} on {machine}. Install it by hand and put it on the PATH.')
+        raise RuntimeError(f'No cloudflared download is listed for {system} on {machine}. Put a cloudflared file into app_tree/tools/bin of this project by hand.')
     return assets[key]
 
 

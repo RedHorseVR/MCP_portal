@@ -4,7 +4,6 @@ Approved by Luis (2026-12-08): one process, started only by the MCP button going
 watchdog, no restart: when the program ends by itself or cannot start, Zygote says so and waits. It is a QProcess (events, no thread, no polling). Nothing is started when the
 program is not found; the address is read from the program's own words when it prints one."""
 import re
-import shutil
 
 from PySide6.QtCore import QObject, QProcess, Signal
 
@@ -15,6 +14,7 @@ class McpTunnel(QObject):
     address = Signal(str)          # the https address, once the program says it
     ready = Signal(str)            # the same address, once the program says its connection is registered
     problem = Signal(str)          # a plain sentence: not found, could not start, ended
+    stopped = Signal()             # every program that stop() ended is really gone
 
     AGAIN = 'press MCP out and in again to try once more'
     REGISTERED = 'Registered tunnel connection'       # cloudflared's own words once its link to Cloudflare is made: only then can the address answer
@@ -25,14 +25,15 @@ class McpTunnel(QObject):
         self.program = program
         self.pattern = re.compile(pattern)
         self.process = None
+        self.ending = []                                   # told to end, not gone yet
         self.url = ''
         self.registered = False
         self.stopping = False
         self.output = ''                                  # Z 2.19.126.84: the program's own words (the newest part), so an end says WHY in its own words
 
     def found(self):
-        """The full path of the program: on the PATH, else the copy fetched into this project's bin folder. None when neither."""
-        return shutil.which(self.program) or fetch.installed(self.program)
+        """The full path of the portal's own copy, in this project's bin folder; None when it is not there. One on the PATH is never used (Luis, Dec 24)."""
+        return fetch.installed(self.program)
 
     def arguments(self, port):
         """cloudflared in its quick-tunnel mode: no account, no file. The host header is made local so the bridge's own this-computer-only check stays as it is."""
@@ -47,7 +48,7 @@ class McpTunnel(QObject):
             self.problem.emit(str(error))
             return False
         if path is None:
-            self.problem.emit(f'The tunnel program "{self.program}" is not installed (it was not found on the PATH). The bridge works on this computer only until it is.')
+            self.problem.emit(f'The tunnel program "{self.program}" is not in app_tree/tools/bin of this project. The bridge works on this computer only until it is.')
             return False
         self.process = QProcess(self)
         self.process.setProcessChannelMode(QProcess.MergedChannels)
@@ -94,8 +95,21 @@ class McpTunnel(QObject):
         for signal, slot in ((process.readyRead, self.read), (process.errorOccurred, self.failed), (process.finished, self.ended)):
             signal.disconnect(slot)                              # Z 2.20.25.65: the ended process says nothing more (a new one may already run in its place)
         if process.state() != QProcess.NotRunning:
-            process.finished.connect(process.deleteLater)       # nothing waits: the UI thread never blocks on the program (Z 2.19.126.85)
+            self.ending.append(process)                          # the window's thread never blocks: `stopped` says when it is gone
+            process.finished.connect(self.gone)
+            process.errorOccurred.connect(self.gone)             # a program that never started sends no "finished"
             process.kill()
         else:
             process.deleteLater()
         self.url = ''
+
+    def gone(self, *_):
+        done = [one for one in self.ending if one.state() == QProcess.NotRunning]
+        for one in done:
+            self.ending.remove(one)
+            one.deleteLater()
+        if done and not self.ending:
+            self.stopped.emit()
+
+    def is_ending(self):
+        return bool(self.ending)

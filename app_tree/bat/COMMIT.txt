@@ -1,3 +1,4 @@
+M_0.0.13: cloudflared ends with the portal (own copy only); Cylon eye while starting and closing.
 M_0.0.12: clickable connection page address; taken chatbot engraved.
 M_0.0.11: drop list no longer stalls (one background thread).
 M_0.0.10: blank second portal, one per chatbot, stars, borrowed Zygote sign-in.

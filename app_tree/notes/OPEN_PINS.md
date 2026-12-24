@@ -25,3 +25,4 @@ One line per open item, each starting with "- " at the left edge (Zygote counts 
 - ZYGOTE HANDOFF: downloads is in .gitignore by default and has a .zignore by default, and its icon shows the .zignore marker; files already tracked there leave Git.
 - ZYGOTE HANDOFF: Commit and the other Git actions are slow to respond, about 3 seconds (Luis, Dec 23, mcp_portal). Time each step in the Log, then fix the cause.
 - PORTAL BUG: ChatGPT stayed black for a while in the portal browser, then loaded (Luis, Dec 23, M_0.0.11). Maybe a slow connection; watch for it.
+- PORTAL (Zygote asks, undecided): a way for Zygote's update window to ask the portal to shut down, only on a button press. Needs a change on both sides.

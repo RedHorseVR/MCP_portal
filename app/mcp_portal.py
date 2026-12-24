@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QInputDialo
 
 from parts import crash, fetch, front, location, ports, settings, theme, zygote_link
 from parts.browser import BrowserPane
+from parts.cylon import Cylon
 from parts.look import Look
 from parts.owner import RoutingOwner
 from parts.router import McpRouter
@@ -191,9 +192,15 @@ class PortalWindow(QMainWindow):
         self.tunnel.address.connect(self.tunnel_address)
         self.tunnel.ready.connect(self.tunnel_ready)
         self.tunnel.problem.connect(self.tunnel_problem)
+        self.tunnel.stopped.connect(self.tunnel_stopped)
         notes.line.connect(self.add_line, Qt.QueuedConnection)
         notes.forward.connect(self.come_forward, Qt.QueuedConnection)
         self.server_line, self.tunnel_line, self.windows_line = QLabel(), QLabel(), QLabel()
+        self.eye = Cylon(height=10)                                          # sweeps while the tunnel starts and while a close waits for it to end
+        room = self.eye.sizePolicy()
+        room.setRetainSizeWhenHidden(True)                                   # nothing moves when it comes and goes
+        self.eye.setSizePolicy(room)
+        self.eye.hide()
         self.address = QLineEdit()
         self.address.setReadOnly(True)
         self.address.setPlaceholderText('the connector address appears here when the tunnel has it')
@@ -279,7 +286,7 @@ class PortalWindow(QMainWindow):
                 line.addWidget(widget, 1 if widget in (self.port_line, self.email_line, self.location_line) else 0)
         body = QWidget()
         layout = QVBoxLayout(body)
-        for widget in (QLabel(f'{PROJECT_NAME} {owner.version()}, started {owner.started}'), self.state_line, self.server_line, port_row, self.tunnel_line, row, QLabel('Connector address (paste it into the chat\'s connector once):'), self.address,
+        for widget in (QLabel(f'{PROJECT_NAME} {owner.version()}, started {owner.started}'), self.state_line, self.server_line, port_row, self.tunnel_line, self.eye, row, QLabel('Connector address (paste it into the chat\'s connector once):'), self.address,
                        self.name_line, email_row, connect, self.url_line, self.steps_line, location_row, self.windows_line, QLabel('Traffic:'), self.log, bottom):
             layout.addWidget(widget)
         split = QSplitter()
@@ -504,8 +511,25 @@ class PortalWindow(QMainWindow):
         self.say(f'The tunnel has its address: {url}/mcp')
         self.show_state()
 
+    def busy(self, on):
+        self.eye.setVisible(on)
+        self.eye.set_running(on)
+
+    def start_tunnel(self, port):
+        """The eye goes on first: a program that cannot run may say so from inside start()."""
+        self.tunnel_line.setText('Tunnel: starting…')
+        self.busy(True)
+        if not self.tunnel.start(port):
+            self.busy(False)
+            self.copy_next = False
+
+    def tunnel_stopped(self):
+        if self.closing:
+            self.close()                                                    # the close that waited
+
     def tunnel_ready(self, url):
         """The tunnel's connection is registered: only now is the new address copied and the button lit."""
+        self.busy(False)
         self.tunnel_line.setText(f'Tunnel: up at {url}')
         self.say('The tunnel is connected.')
         if self.copy_next:
@@ -520,6 +544,7 @@ class PortalWindow(QMainWindow):
         self.say(f'The new address is on the clipboard: {text}')
 
     def tunnel_problem(self, text):
+        self.busy(False)
         self.owner.tunnel_up = False
         self.copy_next = False
         self.light(False)
@@ -540,10 +565,8 @@ class PortalWindow(QMainWindow):
         if self.tunnel.found() is None:
             self.copy_next = False
             self.tunnel_line.setText(f'Tunnel: {self.tunnel.program} is not installed (this computer only)')
-        elif self.tunnel.start(self.server.port):
-            self.tunnel_line.setText('Tunnel: starting…')
         else:
-            self.copy_next = False
+            self.start_tunnel(self.server.port)
         self.show_state()
 
     # ---- start and stop -----------------------------------------------------------------------------------------------------------
@@ -633,10 +656,8 @@ class PortalWindow(QMainWindow):
         if self.tunnel.found() is None:
             self.copy_next = False
             self.tunnel_line.setText(f'Tunnel: {self.tunnel.program} is not installed (this computer only)')
-        elif self.tunnel.start(port):
-            self.tunnel_line.setText('Tunnel: starting…')
         else:
-            self.copy_next = False
+            self.start_tunnel(port)
         self.set_company(self.first_company())
         if self.picked:
             settings.save_chatbot(port, self.picked)
@@ -648,6 +669,7 @@ class PortalWindow(QMainWindow):
 
     def stop_serving(self):
         self.tunnel.stop()
+        self.busy(False)
         self.server.stop()
         self.owner.router.close()
         self.owner.router = McpRouter(None)
@@ -687,6 +709,13 @@ class PortalWindow(QMainWindow):
     def closeEvent(self, event):
         if not self.closing:
             self.shut_down()                                                # Z 2.20.25.67 (Luis): no guard: the close just closes (the server and the tunnel end with it)
+        if self.tunnel.is_ending():                                         # the window stays, responsive, until the program is gone (Luis, Dec 24)
+            event.ignore()
+            self.centralWidget().setEnabled(False)                          # no press may start anything now
+            self.tunnel_line.setText('Shutting down: waiting for the tunnel program to end…')
+            self.busy(True)
+            return
+        self.busy(False)
         event.accept()
 
 

@@ -268,3 +268,6 @@ A rule that belongs to this project alone, and every written exception to Parts 
 
 - **Exception to "no fallback" (Luis, Dec 23):** when its port is held, the portal takes the next free one and says so. Reason: several portals may run at once, one per Run press.
 - **One background thread (authorized by Luis, Dec 23):** `app/parts/look.py` asks the other portals and reads the stored sign-ins. Reason: on the window's thread it stalled the drop list. One at a time, it ends when the answers are in, no timer, nothing cached.
+- **Copy, do not depend (Luis, Dec 24):** no direct dependency on the Zygote core: a module that works is copied into the portal (`app/parts`). Prefer what the core holds: when Zygote changes a module, a pin compares it with our copy, swapping ours for the new one is preferred, and keeping ours is fine. A deployment takes its own copy of any core data (the chatbot list), which stays with it.
+- **Timer (approved by Luis, Dec 24):** the Cylon eye's 30 ms timer (`app/parts/cylon.py`) runs only while the tunnel starts or a close waits for it to end.
+- **The tunnel program (Luis, Dec 24):** only the portal's own copy is run, and it ends with a normal close, the same code on every system. No crash protection (after a crash the user ends it in Task Manager).

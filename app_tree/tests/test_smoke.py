@@ -6,6 +6,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import http.client
 import urllib.request
@@ -82,6 +83,30 @@ class Smoke(unittest.TestCase):
         for _ in range(4):
             tunnel.read()
         self.assertEqual(seen, ['address', 'ready'])
+
+    def test_close_waits_for_the_tunnel_program(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            with mock.patch.object(settings, 'BIN_DIR', Path(scratch)):
+                self.assertIsNone(mcp_portal.McpTunnel('python3', 'x').found())            # one on the PATH is not used
+            with mock.patch.object(settings, 'PREFS_FILE', Path(scratch) / 'portal.json'), mock.patch.object(mcp_portal.McpTunnel, 'found', return_value=sys.executable), \
+                    mock.patch.object(mcp_portal.McpTunnel, 'arguments', return_value=['-c', 'import time; time.sleep(60)']):
+                notes = mcp_portal.PortalNotes()
+                window = mcp_portal.PortalWindow(mcp_portal.PortalOwner(notes, settings.version()), notes, settings.mcp(), log_folder=Path(scratch), browser=StandBrowser(), blank=True)
+                window.show()
+                window.start_tunnel(1)
+                process = window.tunnel.process
+                self.assertTrue(process.waitForStarted(5000))
+                self.assertTrue(window.eye.timer.isActive())
+                self.assertFalse(window.close())                                            # not yet: the program is still there
+                self.assertTrue(window.isVisible() and window.eye.timer.isActive())
+                for _ in range(500):
+                    APP.processEvents()
+                    if not window.isVisible():
+                        break
+                    time.sleep(0.01)
+                self.assertFalse(window.isVisible())
+                self.assertEqual(process.state(), process.ProcessState.NotRunning)
+                self.assertFalse(window.eye.timer.isActive() or window.tunnel.is_ending())
 
     def test_blank_star_and_taken(self):
         with tempfile.TemporaryDirectory() as scratch:
