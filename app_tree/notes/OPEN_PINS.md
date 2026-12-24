@@ -4,7 +4,6 @@ One line per open item, each starting with "- " at the left edge (Zygote counts 
 
 - PORTAL: sign in to the other chatbots in the portal browser (Claude passed); Google sign-in may refuse an embedded browser.
 - PORTAL: decide where the chosen port is kept, so a Pull does not put mcp.json back to 8765.
-- PORTAL: exception to record in Doctrine Part 4: several portals may run at once, one per Run press (decided by Luis, Dec 23).
 - PORTAL: RUN_PORTAL.bat still holds "if" checks (brought in as it was); decide whether to make it dumb.
 - ZYGOTE HANDOFF: give up control of the portal (port override, start code, data files); a link file in Zygote's app_tree/utils replaces the mcp_portal folder; delete the old folder only when Luis says.
 - ZYGOTE HANDOFF: every development project checks Zygote is installed and finds the portal by MCP_PORTAL_HOME; list every project that touches MCP.
@@ -21,5 +20,8 @@ One line per open item, each starting with "- " at the left edge (Zygote counts 
 - ZYGOTE HANDOFF: the MCP button with no portal installed says so, gives the GitHub link and an install button; auto install comes later (any new subprocess is proposed first).
 - ZYGOTE HANDOFF: Luis wants MCP_PORTAL_HOME written at Setup too; a project cannot add a Setup step (baseline files), so Zygote's Setup has to do it or call the project's step.
 - ZYGOTE HANDOFF (next one, after step one): a project connects only to the portal whose chatbot is its Main (look from 8765 upward), replacing 'read the port from mcp.json'.
-- PORTAL: light Copy and paste server address (and copy the address) only when the new tunnel can answer. Use cloudflared's own 'connection registered' line, which the portal already reads; no timer, no polling. A request to the public address would need a timer or thread: propose first.
 - ZYGOTE HANDOFF: the Command Prompt and PowerShell buttons (and the shell tabs) pass on user variables read fresh, so MCP_PORTAL_HOME is seen without restarting Zygote; today open_cli refreshes only PATH.
+- ZYGOTE HANDOFF: Create repo writes the kept address as origin; Create repo, Commit, Push and Pull are never grey, also after a restart or a core update; Git settings adds .git to a web address that lacks it.
+- ZYGOTE HANDOFF: downloads is in .gitignore by default and has a .zignore by default, and its icon shows the .zignore marker; files already tracked there leave Git.
+- ZYGOTE HANDOFF: Commit and the other Git actions are slow to respond, about 3 seconds (Luis, Dec 23, mcp_portal). Time each step in the Log, then fix the cause.
+- PORTAL BUG: ChatGPT stayed black for a while in the portal browser, then loaded (Luis, Dec 23, M_0.0.11). Maybe a slow connection; watch for it.

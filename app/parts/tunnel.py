@@ -13,9 +13,11 @@ from parts import fetch
 
 class McpTunnel(QObject):
     address = Signal(str)          # the https address, once the program says it
+    ready = Signal(str)            # the same address, once the program says its connection is registered
     problem = Signal(str)          # a plain sentence: not found, could not start, ended
 
     AGAIN = 'press MCP out and in again to try once more'
+    REGISTERED = 'Registered tunnel connection'       # cloudflared's own words once its link to Cloudflare is made: only then can the address answer
 
     def __init__(self, program, pattern, parent=None, again=AGAIN):
         super().__init__(parent)
@@ -24,6 +26,7 @@ class McpTunnel(QObject):
         self.pattern = re.compile(pattern)
         self.process = None
         self.url = ''
+        self.registered = False
         self.stopping = False
         self.output = ''                                  # Z 2.19.126.84: the program's own words (the newest part), so an end says WHY in its own words
 
@@ -37,7 +40,7 @@ class McpTunnel(QObject):
 
     def start(self, port):
         """Starts the one process. Returns False (and says why through `problem`) when it cannot."""
-        self.stopping, self.output, self.url = False, '', ''       # Z 2.20.25.65: a tunnel that was stopped can be started again (the portal's Reset tunnel button)
+        self.stopping, self.output, self.url, self.registered = False, '', '', False       # Z 2.20.25.65: a tunnel that was stopped can be started again (the portal's Reset tunnel button)
         try:
             path = self.found()
         except RuntimeError as error:                                 # Z 2.20.25.104 (Luis): a project that does not know where Zygote is installed says so (never a copy of its own)
@@ -59,12 +62,14 @@ class McpTunnel(QObject):
             return
         text = bytes(self.process.readAll()).decode('utf-8', errors='replace')
         self.output = (self.output + text)[-3000:]
-        if self.url:
-            return
-        found = self.pattern.search(text)
-        if found:
-            self.url = found.group(0)
-            self.address.emit(self.url)
+        if not self.url:
+            found = self.pattern.search(text)
+            if found:
+                self.url = found.group(0)
+                self.address.emit(self.url)
+        if self.url and not self.registered and self.REGISTERED in self.output:
+            self.registered = True
+            self.ready.emit(self.url)
 
     def failed(self, _error):
         if not self.stopping and self.process is not None:

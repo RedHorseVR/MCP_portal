@@ -2,19 +2,22 @@
 Zygote windows attach to it. Started only by a press of Run (or RUN_PORTAL.bat), ended only by its own close; it never restarts or updates itself. Several may run at once, one per Run press, each on its own port.
 One per chatbot: a second start for the same chatbot hands over to the running one and ends.
 Command line (named flags): --project <folder> is the Zygote project that started it: its name is what Copy name copies and its Main chatbot is the default (without the flag: this project's own Main).
---chatbot <word> (claude, chatgpt, ...) is the chatbot this portal serves; it wins over the kept pick."""
+--chatbot <word> (claude, chatgpt, ...) is the chatbot this portal serves; it wins over the kept pick.
+--blank opens another portal with no chatbot picked: nothing is loaded or borrowed until one is picked by hand."""
 import datetime
+import html
 import sys
 import traceback
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QSplitter,
+from PySide6.QtGui import QColor, QIcon
+from PySide6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QStyledItemDelegate,
                                QVBoxLayout, QWidget)
 
 from parts import crash, fetch, front, location, ports, settings, theme, zygote_link
 from parts.browser import BrowserPane
+from parts.look import Look
 from parts.owner import RoutingOwner
 from parts.router import McpRouter
 from parts.server import McpError, McpServer
@@ -33,6 +36,12 @@ AGAIN_WORDS = 'press Reset server address to try once more'
 NO_PROJECT = 'none given'
 PROJECT_FLAG = '--project'
 CHATBOT_FLAG = '--chatbot'
+BLANK_FLAG = '--blank'
+STAR_MARK = '\u2605 '                                                    # Zygote's star: a sign-in of this chatbot is stored in Zygote
+TAKEN_ROLE = Qt.UserRole + 1                                             # True on a chatbot another portal window serves
+TAKEN_FACE, TAKEN_LIGHT = '#6a6a6a', '#ffffff'                           # its letters look pressed into the page: grey, with a light edge below
+FACE = '#c0c0c0'                                                         # the window's silver (LOOK)
+TEXT_LEFT = 7                                                            # where the list's own letters start
 ADDRESS_WORDS = 'Copy server address'
 NEW_ADDRESS_WORDS = 'Copy and paste server address'                      # the lit button: a new address waits to be pasted into the chat's connector
 NEW_ADDRESS_LOOK = 'QPushButton { background: #1e8e3e; color: #ffffff; font-weight: bold; }'
@@ -75,7 +84,8 @@ class PortalOwner(RoutingOwner):
 
     def payload(self):
         """The answer to a Zygote window's check of the port (never the token). `portal` says who answers."""
-        return {'zygote': True, 'portal': True, 'project': PROJECT_NAME, 'started': self.started, 'version': self.running, 'state': self.state(), 'chatbot': self.chatbot}
+        return {'zygote': True, 'portal': True, 'project': PROJECT_NAME, 'started': self.started, 'version': self.running, 'state': self.state(), 'chatbot': self.chatbot,
+                'company': zygote_link.company_word(self.chatbot) if self.chatbot else ''}
 
     def introduce(self, data):
         """POST /zygote/introduce: who is calling and for which chatbot. The answer: state, company, raised (the window was told to come forward). The token and the login store in the call are not used or kept."""
@@ -119,10 +129,44 @@ def portal_icon():
     return icon
 
 
+class EngravedDelegate(QStyledItemDelegate):
+    """The chatbot list's items: drawn by the list's own delegate, except a taken one, whose letters look pressed into the page."""
+
+    def __init__(self, plain, parent=None):
+        super().__init__(parent)
+        self.plain = plain
+
+    def sizeHint(self, option, index):
+        return self.plain.sizeHint(option, index)
+
+    def paint(self, painter, option, index):
+        if not index.data(TAKEN_ROLE):
+            self.plain.paint(painter, option, index)
+            return
+        painter.save()
+        painter.fillRect(option.rect, QColor(FACE))
+        painter.setFont(option.font)
+        box = option.rect.adjusted(TEXT_LEFT, 0, 0, 0)
+        painter.setPen(QColor(TAKEN_LIGHT))
+        painter.drawText(box.translated(1, 1), Qt.AlignVCenter | Qt.AlignLeft, index.data())
+        painter.setPen(QColor(TAKEN_FACE))
+        painter.drawText(box, Qt.AlignVCenter | Qt.AlignLeft, index.data())
+        painter.restore()
+
+
+class ChatbotBox(QComboBox):
+    """The chatbot list. It says when it is about to open, so its stars and taken marks are asked for then (no timer)."""
+    opening = Signal()
+
+    def showPopup(self):
+        self.opening.emit()
+        super().showPopup()
+
+
 class PortalWindow(QMainWindow):
     """The gray window: on the left the states, the buttons, the connector address and the traffic log; on the right the chatbot's site."""
 
-    def __init__(self, owner, notes, config, project=None, log_folder=None, browser=None, chatbot=None):
+    def __init__(self, owner, notes, config, project=None, log_folder=None, browser=None, chatbot=None, blank=False):
         super().__init__()
         self.closing = False
         self.owner, self.config, self.project = owner, config, project
@@ -132,14 +176,20 @@ class PortalWindow(QMainWindow):
         self.pages = config['connectors']
         self.picked = zygote_link.company_name(chatbot) if chatbot else None    # named by --chatbot, else picked by hand in this run
         self.unknown_chatbot = chatbot if chatbot and self.picked is None else None
+        self.blank = blank
+        self.shown = ''                                                     # the chatbot the list showed last: a refused pick goes back to it
+        self.waiting_pick, self.twin_check = '', False                      # what the next answers of the look are for, besides the marks
+        self.look_out = Look(self)
+        self.look_out.done.connect(self.looked, Qt.QueuedConnection)
         self.lit = False                                                    # Copy server address is lit: a new address waits to be pasted
         self.setWindowTitle(f'{PROJECT_NAME} {owner.version()}')
         self.setWindowIcon(portal_icon())
         self.setStyleSheet(LOOK)
         self.server = McpServer(config['host'], config['port'], owner)
         self.tunnel = McpTunnel(config['tunnel']['program'], config['tunnel']['address_pattern'], self, again=AGAIN_WORDS)
-        self.browser = browser if browser is not None else BrowserPane(self)
+        self.browser = browser if browser is not None else BrowserPane(self, say=self.say)
         self.tunnel.address.connect(self.tunnel_address)
+        self.tunnel.ready.connect(self.tunnel_ready)
         self.tunnel.problem.connect(self.tunnel_problem)
         notes.line.connect(self.add_line, Qt.QueuedConnection)
         notes.forward.connect(self.come_forward, Qt.QueuedConnection)
@@ -169,13 +219,21 @@ class PortalWindow(QMainWindow):
             label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.open_button = QPushButton('Open connection page')                 # the connectors page of the chatbot picked, in the browser at the right
         self.open_button.clicked.connect(self.open_page)
-        self.company_box = QComboBox()
-        self.company_box.addItems(list(zygote_link.chatbots()))
-        self.company_box.setCurrentText(self.first_company())
+        self.company_box = ChatbotBox()
+        self.company_box.setPlaceholderText('Pick a chatbot')
+        for name in zygote_link.chatbots():
+            self.company_box.addItem(name, name)
+        self.set_company(self.first_company())
+        self.company_box.opening.connect(self.look)
+        self.company_box.setItemDelegate(EngravedDelegate(self.company_box.itemDelegate(), self.company_box))
         self.company_box.setStyleSheet('font-size: 18px; font-weight: bold;')
         self.company_box.activated.connect(self.pick_company)
         self.steps_line = QLabel()
         self.steps_line.setWordWrap(True)
+        self.url_line = QLabel()                                             # the connection page's whole address, for a regular web browser as the last resort
+        self.url_line.setTextFormat(Qt.RichText)
+        self.url_line.setWordWrap(True)
+        self.url_line.setOpenExternalLinks(True)
         self.port_box = QSpinBox()
         self.port_box.setRange(*settings.PORTS)
         self.port_box.setValue(config['port'])
@@ -222,7 +280,7 @@ class PortalWindow(QMainWindow):
         body = QWidget()
         layout = QVBoxLayout(body)
         for widget in (QLabel(f'{PROJECT_NAME} {owner.version()}, started {owner.started}'), self.state_line, self.server_line, port_row, self.tunnel_line, row, QLabel('Connector address (paste it into the chat\'s connector once):'), self.address,
-                       self.name_line, email_row, connect, self.steps_line, location_row, self.windows_line, QLabel('Traffic:'), self.log, bottom):
+                       self.name_line, email_row, connect, self.url_line, self.steps_line, location_row, self.windows_line, QLabel('Traffic:'), self.log, bottom):
             layout.addWidget(widget)
         split = QSplitter()
         split.addWidget(body)
@@ -237,28 +295,82 @@ class PortalWindow(QMainWindow):
     def first_company(self):
         """The one picked by hand (in this run, else the last pick kept for this port); else the Main chatbot of the Zygote project (the --project one, else this one); else Claude."""
         names = list(zygote_link.chatbots())
+        if self.blank:
+            return self.picked or ''
         main_chat = zygote_link.project_chatbot(self.project or settings.ROOT)        # no .zygote records (deployed): None
         kept = settings.prefs().get('chatbot', {}).get(str(self.server.port))
         return next((one for one in (self.picked, kept, main_chat, 'Claude') if one in names), names[0])
 
     # ---- the chatbot ------------------------------------------------------------------------------------------------------------
     def company(self):
-        return self.company_box.currentText()
+        return self.company_box.currentData() or ''
+
+    def set_company(self, name):
+        """'' picks nothing."""
+        self.company_box.setCurrentIndex(self.company_box.findData(name))
+        self.shown = name
+
+    def look(self):
+        """Ask, off the window's thread, what the other portals serve and which sign-ins are stored."""
+        self.look_out.start(self.server.host, settings.mcp()['port'], self.server.port if self.server.is_running() else None, zygote_link.chatbots())
+
+    def looked(self, found):
+        """The answers: the marks, then a pick that waited for them, or the start's check that no other portal serves this chatbot."""
+        self.look_out.finished()
+        if self.closing:
+            return
+        taken = {name: port for name, port in found['taken'].items() if not (self.server.is_running() and port == self.server.port)}
+        for words in found['problems']:
+            self.say(words)
+        self.mark_list(taken, found['starred'])
+        if self.waiting_pick:
+            self.judge_pick(taken)
+        elif self.twin_check and self.company() in taken:
+            words = f'Another MCP Portal, on port {taken[self.company()]}, already serves {self.company()}. Pick another chatbot in the list, or close this portal.'
+            self.say(words)
+            QMessageBox.warning(self, PROJECT_NAME, words)
+        self.twin_check = False
+
+    def mark_list(self, taken, starred):
+        """A star before each chatbot with a sign-in stored in Zygote; engraved letters on one another portal serves."""
+        for index in range(self.company_box.count()):
+            name = self.company_box.itemData(index)
+            self.company_box.setItemText(index, (STAR_MARK if name in starred else '') + name)
+            self.company_box.setItemData(index, name in taken, TAKEN_ROLE)
+            self.company_box.setItemData(index, f'In use by the portal on port {taken[name]}' if name in taken else None, Qt.ToolTipRole)
 
     def show_company(self):
         """The steps of the chatbot picked."""
         self.owner.chatbot = self.company()
         page = self.pages.get(self.company())
         self.open_button.setEnabled(page is not None and self.server.is_running())
+        self.url_line.setText(f'<br><b><a href="{html.escape(page["page"])}">{html.escape(page["page"])}</a></b>' if page else '')
+        if not self.company():
+            self.steps_line.setText('Pick a chatbot in the list.')
+            return
         self.steps_line.setText('\n'.join(f'{number}. {line}' for number, line in enumerate(page['steps'], 1)) if page else f'No connection steps are written for {self.company()} (data/mcp.json).')
 
     def pick_company(self, _index=None):
-        self.picked = self.company()
+        self.waiting_pick = self.company()                                   # taken or not is answered off the window's thread
+        self.open_button.setEnabled(False)
+        self.url_line.setText('')
+        self.steps_line.setText(f'Checking the other portals for {self.waiting_pick}…')
+        self.look()
+
+    def judge_pick(self, taken):
+        name, self.waiting_pick = self.waiting_pick, ''
+        if name in taken:
+            words = f'{name} is in use by the portal on port {taken[name]}: pick another.'
+            self.set_company(self.shown)
+            self.show_company()
+            self.say(words)
+            QMessageBox.information(self, PROJECT_NAME, words)
+            return
+        self.picked = self.shown = name
         self.show_company()
         if self.server.is_running():
             settings.save_chatbot(self.server.port, self.picked)             # not while the port is another portal's: its choice stays
             self.browser.show_company(self.server.port, self.company(), zygote_link.chatbots()[self.company()])
-            self.tell_twin()
 
     # ---- e-mail and location ------------------------------------------------------------------------------------------------------
     def current_email(self):
@@ -387,9 +499,15 @@ class PortalWindow(QMainWindow):
 
     def tunnel_address(self, url):
         self.owner.tunnel_up = True
-        self.tunnel_line.setText(f'Tunnel: up at {url}')
+        self.tunnel_line.setText(f'Tunnel: address {url}, waiting for it to connect')
         self.address.setText(url + '/mcp')
-        self.say(f'The tunnel is up: {url}/mcp')
+        self.say(f'The tunnel has its address: {url}/mcp')
+        self.show_state()
+
+    def tunnel_ready(self, url):
+        """The tunnel's connection is registered: only now is the new address copied and the button lit."""
+        self.tunnel_line.setText(f'Tunnel: up at {url}')
+        self.say('The tunnel is connected.')
         if self.copy_next:
             self.copy_next = False
             self.put_on_clipboard(url + '/mcp')
@@ -468,9 +586,10 @@ class PortalWindow(QMainWindow):
         self.copy_next = True                                              # the new address, not the e-mail, is what waits on the clipboard
         self.take_free_port()
         started = self.start_serving()
-        if started:
+        if started and self.company():
             self.show_page()
-            self.tell_twin()
+            self.twin_check = True
+        self.look()
         if self.unknown_chatbot:
             words = f'{CHATBOT_FLAG} {self.unknown_chatbot} names no chatbot Zygote lists. This portal shows {self.company()}: pick the right one in the list.'
             self.say(words)
@@ -487,15 +606,6 @@ class PortalWindow(QMainWindow):
         self.say(f'Port {held} is {ports.check(self.server.host, held)[1]}: this portal takes port {free}.')
         self.server = McpServer(self.server.host, free, self.owner)
         self.port_box.setValue(free)
-
-    def tell_twin(self):
-        """One portal per chatbot: a second one for the same chatbot says so."""
-        other = ports.portal_of(self.server.host, settings.mcp()['port'], self.server.port, self.company())
-        if other is None:
-            return
-        words = f'Another MCP Portal, on port {other}, already serves {self.company()}. Pick another chatbot in the list, or close this portal.'
-        self.say(words)
-        QMessageBox.warning(self, PROJECT_NAME, words)
 
     def start_serving(self):
         """The server, then the tunnel. A port that is held says so plainly and nothing is started: switch the port."""
@@ -527,11 +637,12 @@ class PortalWindow(QMainWindow):
             self.tunnel_line.setText('Tunnel: starting…')
         else:
             self.copy_next = False
-        self.company_box.setCurrentText(self.first_company())
+        self.set_company(self.first_company())
         if self.picked:
             settings.save_chatbot(port, self.picked)
         self.show_company()
-        self.browser.show_company(port, self.company(), zygote_link.chatbots()[self.company()])
+        if self.company():
+            self.browser.show_company(port, self.company(), zygote_link.chatbots()[self.company()])
         self.show_state()
         return True
 
@@ -561,7 +672,9 @@ class PortalWindow(QMainWindow):
         self.say(f'Switch port pressed: {self.server.port} to {new}. Attached windows lose the connection.')
         self.stop_serving()
         self.browser.close_all()                                              # the sign-in profile belongs to the port
-        settings.set_port(new)
+        configured = settings.mcp()['port']
+        if not ports.answer_of(self.server.host, configured).get('portal'):   # another portal holds it: mcp.json keeps naming that one
+            settings.set_port(new)
         self.server = McpServer(self.server.host, new, self.owner)
         self.copy_next = True                                                 # a new port has a new tunnel address: copied when it arrives
         self.start_serving()
@@ -597,8 +710,9 @@ def main():
     app.setWindowIcon(portal_icon())
     notes = PortalNotes()
     owner = PortalOwner(notes, settings.version())
-    window = PortalWindow(owner, notes, settings.mcp(), value_of(sys.argv[1:], PROJECT_FLAG), chatbot=value_of(sys.argv[1:], CHATBOT_FLAG))
-    if window.hand_over():
+    blank = BLANK_FLAG in sys.argv[1:]
+    window = PortalWindow(owner, notes, settings.mcp(), value_of(sys.argv[1:], PROJECT_FLAG), chatbot=value_of(sys.argv[1:], CHATBOT_FLAG), blank=blank)
+    if not blank and window.hand_over():
         return 0
     window.setAttribute(Qt.WA_ShowWithoutActivating)                      # focus stays with the window whose button was pressed
     window.show()

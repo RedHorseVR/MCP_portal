@@ -1,3 +1,7 @@
+M_0.0.12: clickable connection page address; taken chatbot engraved.
+M_0.0.11: drop list no longer stalls (one background thread).
+M_0.0.10: blank second portal, one per chatbot, stars, borrowed Zygote sign-in.
+M_0.0.9: the address is copied and the button lit only once the tunnel is connected.
 M_0.0.8: the newest Zygote window takes the project name; an older attachment is let go.
 M_0.0.7: one portal per chatbot (--chatbot), /zygote/introduce, comes forward without taking focus.
 M_0.0.6: a second portal takes the next free port and names its chatbot.

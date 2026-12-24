@@ -264,4 +264,7 @@ plan (several builds are fine), flags an overloaded build, and starts.
 
 ## Part 4 — This project's rules and exceptions
 
-Nothing yet. A rule that belongs to this project alone, and every written exception to Parts 1 to 3 with its reason, is added here.
+A rule that belongs to this project alone, and every written exception to Parts 1 to 3 with its reason, is added here.
+
+- **Exception to "no fallback" (Luis, Dec 23):** when its port is held, the portal takes the next free one and says so. Reason: several portals may run at once, one per Run press.
+- **One background thread (authorized by Luis, Dec 23):** `app/parts/look.py` asks the other portals and reads the stored sign-ins. Reason: on the window's thread it stalled the drop list. One at a time, it ends when the answers are in, no timer, nothing cached.

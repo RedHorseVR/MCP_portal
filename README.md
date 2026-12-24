@@ -4,7 +4,7 @@
 
 Install this project using its `setup` folder: run the setup script for your operating system: `setup\Win11_setup.bat` (Windows), `setup/Linux_setup.sh` (Linux) or `setup/MacOS_setup.command` (macOS). mcp_portal is built with Zygote (Zide): where Zygote is not installed yet, Setup says so and points to https://github.com/RedHorseVR (get it there, run its setup, which writes the variable `ZYGOTE_LOCATION`, then run this project's setup again). Setup sets the project up on this computer (the project icons and the shortcut), finds Zygote, says what is missing if it cannot, and opens this project. On a fresh clone the setup may need to run more than once, until the shortcut problem is fixed.
 
-Version to install: M_0.0.8
+Version to install: M_0.0.12
 
 mcp_portal is … (this line is yours to fill in: say what the project does and how to run it; Project settings > Project description writes it for you).
 

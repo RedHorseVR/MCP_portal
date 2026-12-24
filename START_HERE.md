@@ -3,6 +3,10 @@
 > **Project:** mcp_portal. **Version:** read `.zygote\VERSION.txt` (first line). This file is the running build log; started from the folder mcp_portal on 2026-12-23.
 
 ## State
+- M_0.0.12: the connection page address, bold and clickable, above the steps; a taken chatbot has engraved letters. Not tried on Windows.
+- M_0.0.11: the drop list no longer stalls: the other portals and stored sign-ins are asked on one background thread (authorized). Not timed on Windows.
+- M_0.0.10: --blank opens another portal with nothing picked; one portal per chatbot (a taken one is refused and coloured); a star marks a sign-in stored in Zygote, and it is borrowed into memory only. Tried with a test sign-in here, not with a real site or on Windows. Ship before Zygote 134.
+- M_0.0.9: after Run, Reset or Switch port the address is copied and the button lit only when cloudflared says the tunnel connection is registered. Doctrine Part 4 holds the several-portals exception. Not tried with a real cloudflared.
 - M_0.0.8: the newest window takes the project name (an old link that outlived a Zygote reboot kept the new window out). Close the running portal and start it again. Not tried on Windows.
 - M_0.0.7: --chatbot <word> names the chatbot; one portal per chatbot (a second start hands over and ends); POST /zygote/introduce brings the window forward without taking focus. The shared login in Zygote's handoff is not built. The Windows window calls are not tried on Windows.
 - M_0.0.6: several portals run side by side: at Run a held port moves on to the next free one (data/mcp.json is not written), the port check names the chatbot served, a second portal for the same chatbot says so. Declared exception to no-fallback (Luis, Dec 23). Zygote choosing the portal by its Main chatbot is not handed off yet. Not tried on Windows.

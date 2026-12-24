@@ -35,6 +35,17 @@ def portal_of(host, base, own, chatbot):
     return None
 
 
+def chatbots_taken(host, base, own):
+    """{chatbot: port} of the OTHER portals running from base upward, asked now."""
+    taken = {}
+    for one in range(base, base + NEIGHBOURS):
+        if one != own and not check(host, one)[0]:
+            found = answer_of(host, one)
+            if found.get('portal') and found.get('chatbot'):
+                taken[found['chatbot']] = one
+    return taken
+
+
 def introduce(host, port, body):
     """POST /zygote/introduce to the portal on a port: its answer as a dict; {} when it does not take the call."""
     link = http.client.HTTPConnection(host, port, timeout=5)

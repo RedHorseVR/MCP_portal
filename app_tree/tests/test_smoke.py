@@ -2,6 +2,7 @@
 import json
 import os
 import socket
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -56,7 +57,66 @@ def attach(port, window_id, project):
     return connection.getresponse()
 
 
+def settle(window):
+    """Wait for the look's thread, then deliver its answers."""
+    if window.look_out.thread is not None:
+        window.look_out.thread.join(5)
+    APP.processEvents()
+
+
+class StandProcess:
+    def __init__(self, *parts):
+        self.parts = [part.encode() for part in parts]
+
+    def readAll(self):
+        return self.parts.pop(0)
+
+
 class Smoke(unittest.TestCase):
+    def test_tunnel_says_address_then_ready(self):
+        tunnel = mcp_portal.McpTunnel('cloudflared', settings.mcp()['tunnel']['address_pattern'])
+        seen = []
+        tunnel.address.connect(lambda url: seen.append('address'))
+        tunnel.ready.connect(lambda url: seen.append('ready'))
+        tunnel.process = StandProcess('INF |  https://abc-def.trycloudflare.com  |\n', 'INF Registered tunnel ', 'connection connIndex=0\n', 'INF Registered tunnel connection connIndex=1\n')
+        for _ in range(4):
+            tunnel.read()
+        self.assertEqual(seen, ['address', 'ready'])
+
+    def test_blank_star_and_taken(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            scratch = Path(scratch)
+            store = scratch / '.zygote' / 'user' / 'claude_profile' / 'profile'
+            store.mkdir(parents=True)
+            link = sqlite3.connect(store / 'Cookies')
+            link.execute('create table cookies (host_key, name, value, encrypted_value, path, expires_utc, is_secure, is_httponly, samesite, has_expires)')
+            link.execute("insert into cookies values ('.claude.ai', 'k', 'v', x'', '/', 0, 1, 1, -1, 0)")
+            link.commit()
+            link.close()
+            with mock.patch.object(zygote_link, 'install', return_value=scratch), mock.patch.object(settings, 'PREFS_FILE', scratch / 'portal.json'), \
+                    mock.patch.object(ports, 'chatbots_taken', return_value={'ChatGPT': 8766}), mock.patch.object(mcp_portal.QMessageBox, 'information') as refused:
+                notes = mcp_portal.PortalNotes()
+                browser = StandBrowser()
+                window = mcp_portal.PortalWindow(mcp_portal.PortalOwner(notes, settings.version()), notes, settings.mcp(), log_folder=scratch, browser=browser, blank=True)
+                box = window.company_box
+                window.look()
+                settle(window)
+                self.assertEqual((window.company(), window.owner.chatbot, browser.seen), ('', '', []))
+                self.assertEqual(box.itemText(box.findData('Claude')), mcp_portal.STAR_MARK + 'Claude')
+                self.assertEqual(box.itemText(box.findData('Gemini')), 'Gemini')
+                self.assertTrue(box.itemData(box.findData('ChatGPT'), mcp_portal.TAKEN_ROLE))
+                box.setCurrentIndex(box.findData('ChatGPT'))
+                window.pick_company()
+                refused.assert_not_called()                                                  # the answer comes later: the window did not wait
+                settle(window)
+                refused.assert_called_once()
+                self.assertEqual(window.company(), '')
+                box.setCurrentIndex(box.findData('Claude'))
+                window.pick_company()
+                settle(window)
+                self.assertEqual((window.company(), window.owner.chatbot), ('Claude', 'Claude'))
+                self.assertIn(window.pages['Claude']['page'], window.url_line.text())
+
     def test_critical_files(self):
         for rel in ('app/main.py', 'app/mcp_portal.py', 'app/portal_log.py', 'app/data/mcp.json', 'app/data/mcp_tools.json', 'app_tree/assets/icons/MCP_Portal.ico',
                     'app_tree/bat/RUN_PORTAL.bat', 'app_tree/requirements.txt', '.zygote/core/app/data/chatbots.json'):
@@ -90,6 +150,7 @@ class Smoke(unittest.TestCase):
                     self.assertEqual(window.first_company(), 'Gemini')                       # the Main chatbot, when nothing was picked
                     window.company_box.setCurrentText('ChatGPT')
                     window.pick_company()
+                    settle(window)
                     window.picked = None
                     self.assertEqual(window.first_company(), 'ChatGPT')                      # the pick kept for the port beats Main
                 with mock.patch.object(zygote_link, 'email', return_value='zygote@example.com'):
@@ -142,6 +203,9 @@ class Smoke(unittest.TestCase):
                 self.assertTrue(ask(window.server.url(), 'tools/list')['tools'])
                 self.assertTrue(ports.check('127.0.0.1', first)[0])
                 window.tunnel_address('https://new-one.trycloudflare.com')
+                self.assertFalse(window.lit)                                                 # an address alone lights nothing
+                self.assertNotIn('new-one', APP.clipboard().text())
+                window.tunnel_ready('https://new-one.trycloudflare.com')
                 self.assertEqual(APP.clipboard().text(), 'https://new-one.trycloudflare.com/mcp')
                 self.assertEqual(window.copy_address_button.text(), mcp_portal.NEW_ADDRESS_WORDS)
                 window.copy('address')
