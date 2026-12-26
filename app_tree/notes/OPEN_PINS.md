@@ -8,7 +8,6 @@ One line per open item, each starting with "- " at the left edge (Zygote counts 
 - ZYGOTE HANDOFF: give up control of the portal (port override, start code, data files); a link file in Zygote's app_tree/utils replaces the mcp_portal folder; delete the old folder only when Luis says.
 - ZYGOTE HANDOFF: every development project checks Zygote is installed and finds the portal by MCP_PORTAL_HOME; list every project that touches MCP.
 - ZYGOTE HANDOFF: Setup runs a project's own step (setup.bat is a baseline file, so this project cannot add one); it writes MCP_PORTAL_HOME.
-- ZYGOTE HANDOFF: cloudflared and its fetch leave Zygote Setup (this portal fetches its own).
 - ZYGOTE HANDOFF: browser, sign-in and chatbot drop list become one standalone component in its own folder, used by Zygote and the portal.
 - ZYGOTE HANDOFF: the portal's tool list (app/data/mcp_tools.json) is updated when Zygote gets new tools.
 - LATER: deployed portal carries its own copy of the chatbot list (and cloudflared) and runs without Zygote.
@@ -26,3 +25,4 @@ One line per open item, each starting with "- " at the left edge (Zygote counts 
 - ZYGOTE HANDOFF: Commit and the other Git actions are slow to respond, about 3 seconds (Luis, Dec 23, mcp_portal). Time each step in the Log, then fix the cause.
 - PORTAL BUG: ChatGPT stayed black for a while in the portal browser, then loaded (Luis, Dec 23, M_0.0.11). Maybe a slow connection; watch for it.
 - PORTAL (Zygote asks, undecided): a way for Zygote's update window to ask the portal to shut down, only on a button press. Needs a change on both sides.
+- PORTAL BUG (seen in Luis's picture, Dec 26, Windows): the stored Claude sign-in could not be read (Cookies: unable to open database file), probably held by an open Zygote window, so no star and no borrowed sign-in.

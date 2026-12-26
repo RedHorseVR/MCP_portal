@@ -4,7 +4,6 @@
 2. The Python environment of this Zygote is built (app\\bootstrap.py: first run a few minutes; later runs only when requirements.txt changed).
 3. START_HERE.md and .gitignore are put at the top when they are in app_tree\\OS_setup and not yet at the top. (Setup is the one place files are moved.)
 4. The command `zygote` is put on the user's PATH (app\\pathsetup.py), so any terminal, anywhere, starts this Zygote with: zygote
-4b. The tunnel program of the MCP button (cloudflared) is fetched once into the bin folder (app\\tunnelfetch.py), unless it is already there or on the PATH.
 4c. Z 2.20.25.83 (Luis): the PROJECT's own environment, app_tree\\env, is built from app_tree\\requirements.txt (app\\projectenv.py; only when it is missing or the requirements changed; at most two child processes).
 4d. Z 2.20.25.83 (Luis): the project's OS launcher is written (app\\OS_launcher\\<system>\\<project name>.bat; app\\functional\\os_launcher.py); every Save in Project settings writes it again.
 5. A Zygote window (app\\welcome.py) says what was done and what is new, has a README button, and closing it starts the IDE. The user never sees Setup.bat again.
@@ -31,7 +30,6 @@ import openwindows
 import pathsetup
 import projectenv
 import win_repair
-import tunnelfetch
 import welcome
 
 NEEDED = (3, 10)
@@ -104,13 +102,6 @@ class Setup:
             self.lines.append(f'The shortcut was not written: {error}')
             return
         self.lines.append(f'Shortcut written: {", ".join(Path(one).name for one in made)}' + (' (the old one held another place).' if wrong else '.'))
-
-    def fetch_tunnel_program(self):
-        """The MCP button's tunnel program, once. A fetch that cannot be made is said plainly and Setup goes on (the bridge then works on this computer only)."""
-        try:
-            self.lines.append(tunnelfetch.fetch())
-        except RuntimeError as error:
-            self.lines.append(str(error))
 
     def build_project_env(self, window=None):
         """Z 2.20.25.83 (Luis): app_tree/env is built from app_tree/requirements.txt (the press of Setup is the authorization). Nothing to build from, or already current: said in a line. A failure is said loudly (the
@@ -213,7 +204,6 @@ class Setup:
         self.put_command_on_path()
         self.put_variables()
         self.stamp_shortcuts()
-        self.fetch_tunnel_program()
         self.build_project_env()
         self.write_launcher()
         self.project_step()

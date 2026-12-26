@@ -31,6 +31,7 @@ STATE_NOT_CONNECTED = 'MCP server: not connected (no tunnel address)'
 STATE_CONNECTED = 'MCP server: connected'
 PROJECT_NAME = 'MCP Portal'                                    # what a Zygote window's green button says started the bridge
 LOG_LINES = 3000                                               # the window keeps this many lines (the files keep the whole run)
+WIDE, COMPACT, TALL = 1320, 620, 860              # the window with the chatbot's site, and without it (none picked yet)
 LOOK = ('QWidget { background: #c0c0c0; color: #000000; } QPlainTextEdit, QLineEdit, QSpinBox, QComboBox { background: #f2f2f2; color: #000000; } '
         + theme.BUTTON_RULES)                                # silver with black text, Zygote's 3D buttons
 AGAIN_WORDS = 'press Reset server address to try once more'
@@ -289,13 +290,14 @@ class PortalWindow(QMainWindow):
         for widget in (QLabel(f'{PROJECT_NAME} {owner.version()}, started {owner.started}'), self.state_line, self.server_line, port_row, self.tunnel_line, self.eye, row, QLabel('Connector address (paste it into the chat\'s connector once):'), self.address,
                        self.name_line, email_row, connect, self.url_line, self.steps_line, location_row, self.windows_line, QLabel('Traffic:'), self.log, bottom):
             layout.addWidget(widget)
-        split = QSplitter()
-        split.addWidget(body)
-        split.addWidget(self.browser)
-        split.setStretchFactor(1, 1)
-        split.setSizes([620, 700])
-        self.setCentralWidget(split)
-        self.resize(1320, 860)
+        self.split = QSplitter()
+        self.split.addWidget(body)
+        self.split.addWidget(self.browser)
+        self.split.setStretchFactor(1, 1)
+        self.split.setSizes([COMPACT, WIDE - COMPACT])
+        self.setCentralWidget(self.split)
+        self.wide = True
+        self.resize(WIDE, TALL)
         self.show_company()
         self.show_state()
 
@@ -328,13 +330,13 @@ class PortalWindow(QMainWindow):
             return
         taken = {name: port for name, port in found['taken'].items() if not (self.server.is_running() and port == self.server.port)}
         for words in found['problems']:
-            self.say(words)
+            self.say(words, problem=True)
         self.mark_list(taken, found['starred'])
         if self.waiting_pick:
             self.judge_pick(taken)
         elif self.twin_check and self.company() in taken:
             words = f'Another MCP Portal, on port {taken[self.company()]}, already serves {self.company()}. Pick another chatbot in the list, or close this portal.'
-            self.say(words)
+            self.say(words, problem=True)
             QMessageBox.warning(self, PROJECT_NAME, words)
         self.twin_check = False
 
@@ -349,6 +351,7 @@ class PortalWindow(QMainWindow):
     def show_company(self):
         """The steps of the chatbot picked."""
         self.owner.chatbot = self.company()
+        self.fit()
         page = self.pages.get(self.company())
         self.open_button.setEnabled(page is not None and self.server.is_running())
         self.url_line.setText(f'<br><b><a href="{html.escape(page["page"])}">{html.escape(page["page"])}</a></b>' if page else '')
@@ -356,6 +359,18 @@ class PortalWindow(QMainWindow):
             self.steps_line.setText('Pick a chatbot in the list.')
             return
         self.steps_line.setText('\n'.join(f'{number}. {line}' for number, line in enumerate(page['steps'], 1)) if page else f'No connection steps are written for {self.company()} (data/mcp.json).')
+
+    def fit(self):
+        """No chatbot picked: the left column alone, no empty browser area; a pick brings the area back (Luis, Dec 26). Only the change resizes, so a size set by hand stays."""
+        wide = bool(self.company())
+        if wide == self.wide:
+            return
+        self.wide = wide
+        self.browser.setVisible(wide)
+        if not self.isMaximized():
+            self.resize(WIDE if wide else COMPACT, self.height())
+        if wide:
+            self.split.setSizes([COMPACT, WIDE - COMPACT])
 
     def pick_company(self, _index=None):
         self.waiting_pick = self.company()                                   # taken or not is answered off the window's thread
@@ -370,7 +385,7 @@ class PortalWindow(QMainWindow):
             words = f'{name} is in use by the portal on port {taken[name]}: pick another.'
             self.set_company(self.shown)
             self.show_company()
-            self.say(words)
+            self.say(words, problem=True)
             QMessageBox.information(self, PROJECT_NAME, words)
             return
         self.picked = self.shown = name
@@ -435,7 +450,7 @@ class PortalWindow(QMainWindow):
     def check_zygote(self):
         if zygote_link.install() is None:
             words = f'You must install Zygote to use this.\nGet it at {zygote_link.DOWNLOAD} and run its Setup.'
-            self.say(words.replace('\n', ' '))
+            self.say(words.replace('\n', ' '), problem=True)
             QMessageBox.warning(self, PROJECT_NAME, words)
 
     # ---- the states -----------------------------------------------------------------------------------------------------------------
@@ -489,12 +504,13 @@ class PortalWindow(QMainWindow):
         self.browser.open(self.server.port, self.company(), page)
         self.say(f'Opened the connection page of {self.company()}: {page}')
 
-    def say(self, text):
+    def say(self, text, problem=False):
         """One line of the traffic log (the window and this run's file). Z 2.20.25.67: once the window is closing the run log is ended, so a line posted before the close (a queued note of a server or tunnel thread)
         is dropped here, in the one place every line goes through; it crashed with 'The portal log was not begun.' before."""
         if self.closing:
             return
-        self.log.appendPlainText(f'{datetime.datetime.now():%H:%M:%S}  {text}')
+        if problem or self.owner.chatbot:                                   # no chatbot picked: Traffic stays empty (Luis, Dec 26); a problem still shows, and the run's file keeps every line
+            self.log.appendPlainText(f'{datetime.datetime.now():%H:%M:%S}  {text}')
         if self.run_log is None:
             self.pending.append(text)
         else:
@@ -549,7 +565,7 @@ class PortalWindow(QMainWindow):
         self.copy_next = False
         self.light(False)
         self.tunnel_line.setText('Tunnel: ' + text.splitlines()[0])
-        self.say(text)
+        self.say(text, problem=True)
         self.show_state()
 
     def reset_tunnel(self):
@@ -575,12 +591,12 @@ class PortalWindow(QMainWindow):
         program = self.tunnel.program
         if QMessageBox.question(self, 'MCP Portal needs the tunnel program', f'{program} is not installed on this computer, so the chat cannot reach the MCP bridge (it would work on this computer only).\n\n'
                                 f'Download it now from its release page? One file goes into app_tree\\tools\\bin of this project. Nothing else is installed.') != QMessageBox.Yes:
-            self.say(f'{program} was not downloaded; the bridge works on this computer only.')
+            self.say(f'{program} was not downloaded; the bridge works on this computer only.', problem=True)
             return
         try:
             self.say(fetch.fetch())
         except RuntimeError as error:
-            self.say(str(error))
+            self.say(str(error), problem=True)
             QMessageBox.warning(self, 'MCP Portal', str(error))
 
     def come_forward(self):
@@ -615,7 +631,7 @@ class PortalWindow(QMainWindow):
         self.look()
         if self.unknown_chatbot:
             words = f'{CHATBOT_FLAG} {self.unknown_chatbot} names no chatbot Zygote lists. This portal shows {self.company()}: pick the right one in the list.'
-            self.say(words)
+            self.say(words, problem=True)
             QMessageBox.warning(self, PROJECT_NAME, words)
         return started
 
@@ -637,7 +653,7 @@ class PortalWindow(QMainWindow):
             self.server.start()
         except McpError as error:
             words = f'NOT STARTED: port {port} is {ports.check(self.server.host, port)[1]}. Pick another port and press Switch port.'
-            self.say(words)
+            self.say(words, problem=True)
             crash.write(f'MCP Portal: {words} ({error})')
             self.copy_next = False
             self.tunnel_line.setText('Tunnel: not started')
@@ -688,7 +704,7 @@ class PortalWindow(QMainWindow):
             return
         free, words = ports.check(self.server.host, new)
         if not free:
-            self.say(f'Port {new} is {words}: not switched.')
+            self.say(f'Port {new} is {words}: not switched.', problem=True)
             self.port_line.setText(f'{new}: {words}')
             return
         self.say(f'Switch port pressed: {self.server.port} to {new}. Attached windows lose the connection.')

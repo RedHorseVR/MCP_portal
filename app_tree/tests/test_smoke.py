@@ -127,6 +127,11 @@ class Smoke(unittest.TestCase):
                 window.look()
                 settle(window)
                 self.assertEqual((window.company(), window.owner.chatbot, browser.seen), ('', '', []))
+                self.assertTrue(browser.isHidden() and window.width() < mcp_portal.WIDE)     # compact: no empty browser area
+                window.say('quiet')
+                self.assertEqual(window.log.toPlainText(), '')
+                window.say('broken', problem=True)
+                self.assertIn('broken', window.log.toPlainText())
                 self.assertEqual(box.itemText(box.findData('Claude')), mcp_portal.STAR_MARK + 'Claude')
                 self.assertEqual(box.itemText(box.findData('Gemini')), 'Gemini')
                 self.assertTrue(box.itemData(box.findData('ChatGPT'), mcp_portal.TAKEN_ROLE))
@@ -140,6 +145,10 @@ class Smoke(unittest.TestCase):
                 window.pick_company()
                 settle(window)
                 self.assertEqual((window.company(), window.owner.chatbot), ('Claude', 'Claude'))
+                self.assertFalse(browser.isHidden())
+                self.assertEqual(window.width(), mcp_portal.WIDE)
+                window.say('heard')
+                self.assertIn('heard', window.log.toPlainText())
                 self.assertIn(window.pages['Claude']['page'], window.url_line.text())
 
     def test_critical_files(self):
