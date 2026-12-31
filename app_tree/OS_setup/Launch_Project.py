@@ -56,13 +56,17 @@ def write_log(lines):
 
 
 def shortcut_line():
-    """The launch shortcut of this project (Windows): present, or said missing. This rocket does not write a shortcut (Zygote does: Project > Remake launchers); a missing one is named, never skipped silently."""
+    """The launch shortcut of this project (Windows): present, or said missing. Zygote's launcher step above writes it (Z 2.20.25.182); a missing one is named, never skipped silently."""
     if not WINDOWS:
         return 'Shortcut: written on Windows only for now.'
     found = sorted(path.name for path in HOME.glob('*_ZIDE.lnk'))
+    record = HOME / '.zygote' / 'user' / 'launcher.txt'                         # Z 2.20.25.183: the shortcut is named after the project; Zygote records the name it wrote
+    name = record.read_text(encoding='utf-8').strip() if record.is_file() else ''
+    if name and (HOME / name).is_file() and name not in found:
+        found.insert(0, name)
     if found:
         return f'Shortcut present: {", ".join(found)}.'
-    return f'Shortcut MISSING: no *_ZIDE.lnk in {HOME}. This rocket does not write it: in Zygote use Project > Remake launchers.'
+    return f'Shortcut MISSING: none in {HOME}. The lines above say why; in Zygote use Project > Remake launchers.'
 
 
 def find_zygote(given):
@@ -202,8 +206,13 @@ def project_steps():
         from functional import core, os_launcher
     except ImportError as error:
         return lines + [f'Project environment and OS launcher NOT done: Zygote\'s code could not be read ({error}). Run this with Zygote\'s own Python (ZYGOTE_PYTHON).']
+    stamped = core.stamp_requirements(HOME)
+    if stamped:
+        lines.append(stamped)
     one = projectenv.ProjectEnv(HOME)
-    if not one.has_requirements():
+    if core.borrows(HOME):
+        lines.append('The requirements list is blank: the project borrows Zygote\'s environment (nothing to build).')
+    elif not one.has_requirements():
         lines.append(f'There is no {projectenv.REQUIREMENTS_REL}: no project environment to build.')
     else:
         reason = one.stale_reason()

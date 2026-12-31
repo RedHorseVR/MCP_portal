@@ -1,0 +1,49 @@
+{
+  "console_width": 70,
+  "words_width_min": 20,
+  "switches": [
+    {
+      "switch": "--version",
+      "words": "Prints the name and the version of this program, then ends.",
+      "common": true,
+      "built": true
+    },
+    {
+      "switch": "--where",
+      "words": "Prints the folder this program is installed in, then ends.",
+      "common": true,
+      "built": true
+    },
+    {
+      "switch": "--help",
+      "words": "Prints this list of the switches, then ends.",
+      "common": true,
+      "built": true
+    },
+    {
+      "switch": "--detached",
+      "words": "Starts the program in its own process with no console, and gives the prompt back. A program that waits for typed input cannot run like this.",
+      "common": true,
+      "built": true
+    },
+    {
+      "switch": "--detach",
+      "words": "The same as --detached.",
+      "common": true,
+      "built": true
+    },
+    {
+      "switch": "--banner",
+      "words": "Prints what the command runs and uses.",
+      "common": true,
+      "built": true
+    },
+    {
+      "switch": "--handout <file>",
+      "words": "Sends a handout file (its first line starts with FROM) to the chat of this project, opening it if needed.",
+      "zygote_only": true,
+      "common": true,
+      "built": true
+    }
+  ]
+}

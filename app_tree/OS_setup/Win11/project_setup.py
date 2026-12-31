@@ -5,11 +5,14 @@ It makes the file types the project declares in Project settings (File extension
   - the name shown in Open with: line two of .zygote/VERSION.txt.
   - the program that opens a file: the entry of run.runtime in project.json, started with the pythonw next to the Python that runs this.
   - the icons: "file_icon" (the picture of the files) and "icon" (the picture of the program) in project.json (or this computer's record of an older project), both inside the project. No file icon: the files wear the program icon. A missing icon is skipped and said.
-Windows only, current user only (HKEY_CURRENT_USER, Software, Classes), in this process: no child process, no file written. Windows keeps a choice the person made through Open with as THEIR own: when one that is
-not ours is found, the words say so (use Open with once); it is never overwritten. This setup does not rebuild the icon cache (that stops Explorer; it would be a program of its own, which needs Luis's yes first): it tells Explorer the associations changed (SHChangeNotify, flushed). When icons still look wrong, sign out and in.
-The registry is a stand-in object (Registry below) so a test runs it anywhere.
+Windows only, current user only (HKEY_CURRENT_USER, Software, Classes). After the keys are written Explorer is RESTARTED and the icon cache files are deleted, so the new icons and associations show at once (the screen flashes: that is the restart).
+FLAGGED EXCEPTION (Luis asked for it, Dec 28: it worked before build 89 and was lost): two child processes, started by the Setup press only: taskkill of explorer.exe and the start of explorer.exe. When no file type is declared nothing is written and Explorer is left alone.
+Windows keeps a choice the person made through Open with as THEIR own: when one that is not ours is found, the words say so (use Open with once); it is never overwritten.
+The registry and the processes are stand-in objects (Registry and Explorer below) so a test runs it anywhere.
 """
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -41,6 +44,46 @@ class Registry:
         """Tell Explorer the associations changed (SHCNE_ASSOCCHANGED), so icons are read again without a restart."""
         import ctypes
         ctypes.windll.shell32.SHChangeNotify(0x08000000, 0x1000, None, None)                    # SHCNE_ASSOCCHANGED with SHCNF_FLUSH: Explorer reads the icons again now (a library call, no process)
+
+
+class Explorer:
+    """Z 2.20.25.173 (Luis): the restart of Windows Explorer that makes icons and associations show at once. FLAGGED EXCEPTION: ONE taskkill and ONE start of explorer.exe, by the Setup press only."""
+    CACHE_FILES = ('IconCache.db',)
+    CACHE_GLOB = 'iconcache_*.db'
+
+    def cache_folders(self):
+        local = Path(os.environ.get('LOCALAPPDATA', ''))
+        return [local, local / 'Microsoft' / 'Windows' / 'Explorer']
+
+    def delete_cache(self):
+        """The icon cache files are deleted while Explorer is stopped. Returns (how many, the words of what could not be deleted)."""
+        gone = 0
+        problems = []
+        for folder in self.cache_folders():
+            if not folder.is_dir():
+                continue
+            found = [folder / name for name in self.CACHE_FILES] + sorted(folder.glob(self.CACHE_GLOB))
+            for path in found:
+                if not path.is_file():
+                    continue
+                try:
+                    path.unlink()
+                    gone += 1
+                except OSError as error:
+                    problems.append('%s (%s)' % (path.name, error))
+        return gone, problems
+
+    def restart(self):
+        """Stop Explorer, delete the icon cache, start Explorer. Explorer is ALWAYS started again, whatever failed before. Returns the sentence."""
+        stopped = subprocess.run(['taskkill', '/f', '/im', 'explorer.exe'], capture_output=True, text=True)
+        gone, problems = self.delete_cache()
+        subprocess.Popen(['explorer.exe'])
+        words = 'Explorer was restarted and %d icon cache file(s) were deleted: the icons are read again.' % gone
+        if stopped.returncode != 0:
+            words += ' (taskkill said code %d: %s)' % (stopped.returncode, (stopped.stderr or stopped.stdout or '').strip())
+        if problems:
+            words += ' Not deleted: %s. Sign out of Windows and in again if the icons still look wrong.' % ', '.join(problems)
+        return words
 
 
 def project_record(home):
@@ -104,8 +147,9 @@ def icon_of(home, record, key):
 class Associations:
     """What is written for each declared extension."""
 
-    def __init__(self, home, registry=None, python=None):
+    def __init__(self, home, registry=None, python=None, explorer=None):
         self.home = Path(home)
+        self.explorer = Explorer() if explorer is None else explorer
         self.registry = Registry() if registry is None else registry
         self.python = Path(sys.executable) if python is None else Path(python)
 
@@ -151,6 +195,7 @@ class Associations:
         elif file_icon is None:
             lines.append('No icon is set in Project settings (Assets): the files keep the default icon.')
         self.registry.changed()
+        lines.append(self.explorer.restart())                              # Z 2.20.25.173 (Luis): the flash that makes the icons and associations show
         return lines
 
 

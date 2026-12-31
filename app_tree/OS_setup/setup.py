@@ -106,6 +106,12 @@ class Setup:
     def build_project_env(self, window=None):
         """Z 2.20.25.83 (Luis): app_tree/env is built from app_tree/requirements.txt (the press of Setup is the authorization). Nothing to build from, or already current: said in a line. A failure is said loudly (the
         line, the log and a message window) and Setup goes on: the shortcut and the command are not held back by a project's requirements. `window(build)` shows the build (a test gives a stand-in)."""
+        stamped = core.stamp_requirements(self.root)
+        if stamped:
+            self.lines.append(stamped)
+        if core.borrows(self.root):
+            self.lines.append('The requirements list is blank: the project borrows Zygote\'s environment (nothing to build).')
+            return True
         one = projectenv.ProjectEnv(self.root)
         if not one.has_requirements():
             self.lines.append(f'There is no {projectenv.REQUIREMENTS_REL}: no project environment to build.')
